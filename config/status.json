@@ -1,0 +1,6 @@
+{
+  "global": { "enabled": true, "message": "" },
+  "clients": {
+    "demo-hvac": { "enabled": true, "message": "" }
+  }
+}
