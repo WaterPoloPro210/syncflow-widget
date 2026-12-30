@@ -3,83 +3,404 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SyncFlow — 24/7 Dispatch Help Demo</title>
-  <link rel="stylesheet" href="style.css" />
+  <title>SyncFlow — 24/7 Dispatch Help</title>
+  <style>
+    :root {
+      --sf-navy: #1e1b7a;
+      --sf-navy-hover: #2b26a8;
+      --sf-bg: #cfd3da;
+      --sf-card: #ffffff;
+      --sf-text: #0f172a;
+      --sf-muted: #64748b;
+      --sf-border: #cbd5e1;
+      --sf-soft: #eef2ff;
+      --sf-ok-bg: #ecfdf5;
+      --sf-ok-text: #065f46;
+      --sf-err-bg: #fef2f2;
+      --sf-err-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--sf-bg);
+      color: var(--sf-text);
+    }
+
+    .sf-panel {
+      position: fixed;
+      right: 24px;
+      bottom: 84px;
+      width: 370px;
+      max-width: calc(100vw - 32px);
+      background: var(--sf-card);
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+      overflow: hidden;
+      z-index: 9999;
+      display: none;
+    }
+
+    .sf-panel.is-open { display: block; }
+
+    .sf-header {
+      background: var(--sf-navy);
+      color: #fff;
+      padding: 16px 18px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sf-header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .sf-header p {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: #c7d2fe;
+    }
+
+    .sf-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .sf-close:hover { background: rgba(255, 255, 255, 0.28); }
+
+    .sf-body {
+      padding: 16px 18px 18px;
+      max-height: 72vh;
+      overflow-y: auto;
+    }
+
+    .sf-banner {
+      background: var(--sf-soft);
+      color: #1e293b;
+      font-size: 13px;
+      line-height: 1.45;
+      padding: 12px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+
+    .sf-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #334155;
+      margin: 12px 0 6px;
+    }
+
+    .sf-urgency-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sf-urgency-btn {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--sf-border);
+      background: #fff;
+      color: var(--sf-text);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .sf-urgency-btn[aria-pressed="true"] {
+      border-color: var(--sf-navy);
+      background: var(--sf-soft);
+      color: var(--sf-navy);
+      font-weight: 700;
+    }
+
+    .sf-input,
+    .sf-textarea {
+      width: 100%;
+      border: 1px solid var(--sf-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-family: inherit;
+      color: var(--sf-text);
+      background: #fff;
+    }
+
+    .sf-textarea {
+      min-height: 74px;
+      resize: vertical;
+    }
+
+    .sf-submit {
+      margin-top: 14px;
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: var(--sf-navy);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sf-submit:hover { background: var(--sf-navy-hover); }
+
+    .sf-feedback {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      display: none;
+    }
+
+    .sf-feedback.is-ok {
+      display: block;
+      background: var(--sf-ok-bg);
+      color: var(--sf-ok-text);
+    }
+
+    .sf-feedback.is-err {
+      display: block;
+      background: var(--sf-err-bg);
+      color: var(--sf-err-text);
+    }
+
+    .sf-paused {
+      padding: 18px;
+      text-align: center;
+    }
+
+    .sf-paused h2 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+
+    .sf-paused p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--sf-muted);
+      line-height: 1.45;
+    }
+
+    .sf-bubble {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      background: var(--sf-navy);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      box-shadow: 0 12px 28px rgba(30, 27, 122, 0.35);
+      cursor: pointer;
+      z-index: 9999;
+    }
+
+    .sf-bubble:hover { background: var(--sf-navy-hover); }
+
+    .sf-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: #34d399;
+      flex-shrink: 0;
+    }
+  </style>
 </head>
 <body>
-
-  <!-- Floating Button -->
-  <button id="sf-launcher">24/7 Dispatch Help</button>
-
-  <!-- Widget Panel -->
-  <div id="sf-widget">
+  <section
+    id="syncflow-panel"
+    class="sf-panel is-open"
+    data-syncflow-client="demo-hvac"
+    aria-label="24/7 Dispatch Help Widget"
+  >
     <div class="sf-header">
       <div>
-        <h3>24/7 Dispatch Help</h3>
+        <h1>24/7 Dispatch Help</h1>
         <p>Powered by SyncFlow</p>
       </div>
-      <button id="sf-close">&times;</button>
+      <button type="button" id="sf-close-btn" class="sf-close" aria-label="Close widget">&times;</button>
     </div>
 
     <div class="sf-body">
-      <form id="sf-form">
-        <div class="sf-msg" style="margin-bottom: 12px;">
+      <div id="syncflow-paused" class="sf-paused" hidden>
+        <h2>Dispatch Intake Paused</h2>
+        <p id="syncflow-paused-message">
+          Online intake is temporarily paused. Please call our office directly.
+        </p>
+      </div>
+
+      <form id="syncflow-form" novalidate>
+        <div class="sf-banner">
           No need to worry! Tell us what's going on and our dispatcher will get notified instantly.
         </div>
 
-        <div style="margin-bottom: 10px;">
-          <label class="sf-label">How soon do you need help?</label>
-          <div class="sf-urgency-grid">
-            <button type="button" class="sf-urgency-btn active" data-val="Today / Urgent">Today / Urgent</button>
-            <button type="button" class="sf-urgency-btn" data-val="This Week">This Week</button>
-            <button type="button" class="sf-urgency-btn" data-val="Just Getting a Quote">Just Getting a Quote</button>
-          </div>
-          <input type="hidden" id="sf-urgency" value="Today / Urgent" />
+        <span class="sf-label">How soon do you need help?</span>
+        <div class="sf-urgency-group" role="group" aria-label="Urgency level">
+          <button type="button" class="sf-urgency-btn" data-urgency="Today / Urgent" aria-pressed="true">
+            Today / Urgent
+          </button>
+          <button type="button" class="sf-urgency-btn" data-urgency="This Week" aria-pressed="false">
+            This Week
+          </button>
+          <button type="button" class="sf-urgency-btn" data-urgency="Just Getting a Quote" aria-pressed="false">
+            Just Getting a Quote
+          </button>
         </div>
 
-        <div style="margin-bottom: 10px;">
-          <label class="sf-label" for="sf-service">What do you need help with?</label>
-          <textarea id="sf-service" class="sf-textarea" rows="2" placeholder="e.g., My AC/heat just died and no one is answering..." required></textarea>
-        </div>
+        <label class="sf-label" for="sf-issue">What do you need help with?</label>
+        <textarea
+          id="sf-issue"
+          name="issue"
+          class="sf-textarea"
+          placeholder="e.g., My AC/heat just died and no one is answering..."
+          required
+        ></textarea>
 
-        <div style="margin-bottom: 10px;">
-          <label class="sf-label" for="sf-name">Your Name</label>
-          <input id="sf-name" class="sf-input" type="text" placeholder="Sarah M." required />
-        </div>
+        <label class="sf-label" for="sf-name">Your Name</label>
+        <input
+          id="sf-name"
+          name="name"
+          type="text"
+          class="sf-input"
+          placeholder="Sarah M."
+          required
+        />
 
-        <div style="margin-bottom: 10px;">
-          <label class="sf-label" for="sf-phone">Phone Number</label>
-          <input id="sf-phone" class="sf-input" type="tel" placeholder="(512) 555-0194" required />
-        </div>
+        <label class="sf-label" for="sf-phone">Phone Number</label>
+        <input
+          id="sf-phone"
+          name="phone"
+          type="tel"
+          class="sf-input"
+          placeholder="(512) 555-0194"
+          required
+        />
 
-        <button type="submit" class="sf-submit">Notify Dispatcher Now</button>
+        <button type="submit" id="sf-submit-btn" class="sf-submit">
+          Notify Dispatcher Now
+        </button>
+
+        <div id="sf-feedback" class="sf-feedback" role="status" aria-live="polite"></div>
       </form>
-
-      <!-- Option C Post-Submit Screen -->
-      <div id="sf-success">
-        <div class="sf-msg" style="text-align: left;">
-          Got it! Our dispatcher just got your request. Need a specific time?
-        </div>
-        <a class="sf-book-btn" href="https://cal.com/jacob-bsntuf/15min" target="_blank" rel="noopener">
-          Pick a Preferred Callback Window &rarr;
-        </a>
-        <div class="sf-preview-box" id="sf-email-preview"></div>
-      </div>
     </div>
-  </div>
+  </section>
 
-  <script src="script.js"></script>
+  <button type="button" id="sf-bubble-btn" class="sf-bubble" aria-expanded="true" aria-controls="syncflow-panel">
+    <span class="sf-dot" aria-hidden="true"></span>
+    <span>24/7 Dispatch Help</span>
+  </button>
+
+  <script src="./syncflow-control.js"></script>
   <script>
-  window.SYNCFLOW_CONFIG = {
-    SHOP_NAME: "REPLACE_WITH_SHOP_NAME",
-    WEB3FORMS_KEY: "f3f08fd3-38cd-4c4e-9e75-55bea5228b5e",
-    CAL_URL: "https://cal.com/jacob-bsntuf/15min",
-    BRAND_COLOR: "#322BA7",
-    LAUNCHER_LABEL: "24/7 Dispatch Help"
-  };
-</script>
-<link rel="stylesheet" href="https://REPLACE_WITH_YOUR_HOSTED_ASSETS_URL/style.css">
-<script src="https://REPLACE_WITH_YOUR_HOSTED_ASSETS_URL/script.js" defer></script>
+    (function () {
+      const panel = document.getElementById("syncflow-panel");
+      const bubbleBtn = document.getElementById("sf-bubble-btn");
+      const closeBtn = document.getElementById("sf-close-btn");
+      const form = document.getElementById("syncflow-form");
+      const feedback = document.getElementById("sf-feedback");
+      const urgencyBtns = Array.from(document.querySelectorAll(".sf-urgency-btn"));
 
+      let selectedUrgency = "Today / Urgent";
+
+      function setFeedback(type, text) {
+        feedback.className = "sf-feedback " + (type === "ok" ? "is-ok" : "is-err");
+        feedback.textContent = text;
+      }
+
+      function setPanelOpen(open, trackStart = false) {
+        panel.classList.toggle("is-open", open);
+        bubbleBtn.setAttribute("aria-expanded", String(open));
+        if (open && trackStart) {
+          window.SyncFlowControl?.recordStart({ urgency: selectedUrgency });
+        }
+      }
+
+      urgencyBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedUrgency = btn.dataset.urgency || "Today / Urgent";
+          urgencyBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          window.SyncFlowControl?.recordStart({ urgency: selectedUrgency });
+        });
+      });
+
+      bubbleBtn.addEventListener("click", () => {
+        const willOpen = !panel.classList.contains("is-open");
+        setPanelOpen(willOpen, willOpen);
+      });
+
+      closeBtn.addEventListener("click", () => {
+        setPanelOpen(false, false);
+      });
+
+      form.addEventListener("input", () => {
+        window.SyncFlowControl?.recordStart({ urgency: selectedUrgency });
+      }, { once: true });
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+
+        const status = window.SyncFlowControl?.getStatus();
+        if (status && status.enabled === false) {
+          setFeedback("err", status.message || "Dispatch intake is currently paused.");
+          return;
+        }
+
+        const issue = document.getElementById("sf-issue").value.trim();
+        const name = document.getElementById("sf-name").value.trim();
+        const phone = document.getElementById("sf-phone").value.trim();
+
+        if (!issue || !name || !phone) {
+          setFeedback("err", "Please fill out what you need help with, your name, and your phone number.");
+          return;
+        }
+
+        window.SyncFlowControl?.recordSubmit({
+          urgency: selectedUrgency,
+          issue,
+          name,
+          phone
+        });
+
+        setFeedback("ok", `Logged (${selectedUrgency}). Dispatcher alert recorded for ${name}.`);
+        form.reset();
+        selectedUrgency = "Today / Urgent";
+        urgencyBtns.forEach((b, idx) => b.setAttribute("aria-pressed", String(idx === 0)));
+      });
+
+      window.SyncFlowControl?.init({
+        statusUrl: "./config/status.json",
+        storageKey: "syncflow_widget_stats_v1",
+        webhookUrl: "",
+        timeoutMs: 1500,
+        fallbackEnabled: true
+      });
+    })();
+  </script>
 </body>
 </html>
