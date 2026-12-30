@@ -1,6 +1,20 @@
 {
-  "global": { "enabled": false, "message": "" },
+  "global": {
+    "enabled": true,
+    "message": "Online intake is temporarily paused. Please call our office directly."
+  },
   "clients": {
-    "demo-hvac": { "enabled": false, "message": "" }
+    "demo-hvac": {
+      "enabled": true,
+      "message": ""
+    },
+    "panther-hvac": {
+      "enabled": true,
+      "message": ""
+    },
+    "gonzalez-ac": {
+      "enabled": true,
+      "message": ""
+    }
   }
 }
