@@ -1,17 +1,16 @@
 // =========================================================
-// SyncFlow Widget Control: Killswitch + Stats Tracker
+// SyncFlow Widget Control: Killswitch + Stats + Event Hooks
 // =========================================================
 
 const SYNCFLOW_CONFIG = {
-  statusUrl: "./config/status.json",          // Relative path on GitHub Pages
-  clientId: "demo-hvac",                      // Change per client
-  storageKey: "syncflow_widget_stats_v1",     // Must match admin.html
-  webhookUrl: "",                             // Optional: paste Cloudflare/Apps Script URL later
-  timeoutMs: 1500,                            // Fail-open timeout for killswitch
-  fallbackEnabled: true                       // true = fail-open (never lose paid HVAC leads)
+  statusUrl: "./config/status.json",
+  clientId: "demo-hvac",
+  storageKey: "syncflow_widget_stats_v1",
+  webhookUrl: "",
+  timeoutMs: 1500,
+  fallbackEnabled: true
 };
 
-// 1. Read saved stats for a client
 function loadWidgetStats(clientId = SYNCFLOW_CONFIG.clientId) {
   try {
     const raw = JSON.parse(localStorage.getItem(SYNCFLOW_CONFIG.storageKey) || "{}");
@@ -21,7 +20,6 @@ function loadWidgetStats(clientId = SYNCFLOW_CONFIG.clientId) {
   }
 }
 
-// 2. Increment a stat ("views" | "starts" | "submits")
 function recordWidgetStat(metric, clientId = SYNCFLOW_CONFIG.clientId) {
   const valid = ["views", "starts", "submits"];
   if (!valid.includes(metric)) return null;
@@ -37,11 +35,8 @@ function recordWidgetStat(metric, clientId = SYNCFLOW_CONFIG.clientId) {
     const all = JSON.parse(localStorage.getItem(SYNCFLOW_CONFIG.storageKey) || "{}");
     all[clientId] = current;
     localStorage.setItem(SYNCFLOW_CONFIG.storageKey, JSON.stringify(all));
-  } catch {
-    // Ignore storage quota or private-browsing errors
-  }
+  } catch {}
 
-  // Optional webhook on form submit
   if (SYNCFLOW_CONFIG.webhookUrl && metric === "submits" && navigator.sendBeacon) {
     const payload = JSON.stringify({ clientId, event: metric, stats: current });
     navigator.sendBeacon(SYNCFLOW_CONFIG.webhookUrl, payload);
@@ -50,7 +45,6 @@ function recordWidgetStat(metric, clientId = SYNCFLOW_CONFIG.clientId) {
   return current;
 }
 
-// 3. Check GitHub Pages killswitch (with fail-open timeout)
 async function checkKillswitch(
   statusUrl = SYNCFLOW_CONFIG.statusUrl,
   clientId = SYNCFLOW_CONFIG.clientId
@@ -79,14 +73,47 @@ async function checkKillswitch(
   }
 }
 
-// 4. Initialize everything on page load
+function bindSyncFlowHooks() {
+  const bubbleSelectors = [
+    "#syncflow-bubble",
+    ".syncflow-bubble",
+    "[data-syncflow-launcher]",
+    "button[aria-label*='24/7 Dispatch Help']"
+  ];
+  const submitSelectors = [
+    "#syncflow-submit",
+    ".syncflow-submit",
+    "[data-syncflow-submit]",
+    "form[data-syncflow-form]"
+  ];
+
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    if (bubbleSelectors.some((sel) => target.closest(sel))) {
+      window.SyncFlowControl?.recordStart();
+    }
+
+    const submitMatch = target.closest(submitSelectors.join(","));
+    if (submitMatch && submitMatch.matches("button, [type='submit'], [data-syncflow-submit]")) {
+      window.SyncFlowControl?.recordSubmit();
+    }
+  });
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (form instanceof HTMLFormElement && form.matches(submitSelectors.join(","))) {
+      window.SyncFlowControl?.recordSubmit();
+    }
+  });
+}
+
 async function initSyncFlowControl() {
   const status = await checkKillswitch();
 
-  // Always record a view when the widget script loads
   recordWidgetStat("views");
 
-  // Expose helpers globally so inline HTML handlers or console can call them
   window.SyncFlowControl = {
     status,
     recordView: () => recordWidgetStat("views"),
@@ -95,7 +122,8 @@ async function initSyncFlowControl() {
     getStats: () => loadWidgetStats()
   };
 
-  // Optional: auto-pause UI if killswitch is OFF
+  bindSyncFlowHooks();
+
   if (!status.enabled) {
     console.warn("[SyncFlow] Widget paused via killswitch:", status.message);
     const widget = document.querySelector("#syncflow-widget, .syncflow-widget, [data-syncflow-widget]");
@@ -113,7 +141,6 @@ async function initSyncFlowControl() {
   return status;
 }
 
-// Run automatically when the DOM is ready
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initSyncFlowControl);
 } else {
