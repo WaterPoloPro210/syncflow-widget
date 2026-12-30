@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SyncFlow Admin — Killswitch & Stats</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      max-width: 680px;
+      margin: 40px auto;
+      padding: 0 16px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 16px; }
+    h2 { font-size: 1.05rem; margin: 0 0 10px; color: #94a3b8; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .on { background: #065f46; color: #6ee7b7; }
+    .off { background: #7f1d1d; color: #fca5a5; }
+    pre {
+      background: #0f172a;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.85rem;
+    }
+    button {
+      background: #3b82f6;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      margin-right: 8px;
+    }
+    button.danger { background: #ef4444; }
+  </style>
+</head>
+<body>
+  <h1>SyncFlow Admin Dashboard</h1>
+
+  <div class="card">
+    <h2>Killswitch Status (from config/status.json)</h2>
+    <div id="ks-status">Loading...</div>
+    <pre id="ks-json"></pre>
+    <button onclick="loadKillswitch()">Refresh Killswitch</button>
+  </div>
+
+  <div class="card">
+    <h2>Widget Stats (this browser's localStorage)</h2>
+    <pre id="stats-json">Loading...</pre>
+    <button onclick="loadStats()">Refresh Stats</button>
+    <button class="danger" onclick="resetStats()">Reset Stats</button>
+  </div>
+
+  <script>
+    const STATUS_URL = "./config/status.json";
+    const STATS_KEY = "syncflow_widget_stats_v1";
+
+    async function loadKillswitch() {
+      const badgeEl = document.getElementById("ks-status");
+      const jsonEl = document.getElementById("ks-json");
+      try {
+        const res = await fetch(`${STATUS_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const isOn = data.global?.enabled !== false;
+        badgeEl.innerHTML = `<span class="badge ${isOn ? "on" : "off"}">${isOn ? "GLOBAL: ON" : "GLOBAL: PAUSED"}</span>`;
+        jsonEl.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        badgeEl.innerHTML = `<span class="badge off">Could not load status.json</span>`;
+        jsonEl.textContent = err.message;
+      }
+    }
+
+    function loadStats() {
+      const raw = localStorage.getItem(STATS_KEY);
+      document.getElementById("stats-json").textContent = raw
+        ? JSON.stringify(JSON.parse(raw), null, 2)
+        : "No stats recorded yet (null).";
+    }
+
+    function resetStats() {
+      if (confirm("Clear local stats?")) {
+        localStorage.removeItem(STATS_KEY);
+        loadStats();
+      }
+    }
+
+    loadKillswitch();
+    loadStats();
+  </script>
+</body>
+</html>
