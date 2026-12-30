@@ -1,94 +1,121 @@
-const launcher = document.getElementById("sf-launcher");
-const widget = document.getElementById("sf-widget");
-const closeBtn = document.getElementById("sf-close");
-const urgencyBtns = document.querySelectorAll(".sf-urgency-btn");
-const urgencyInput = document.getElementById("sf-urgency");
-const form = document.getElementById("sf-form");
-const submitBtn = form.querySelector(".sf-submit");
-const successBox = document.getElementById("sf-success");
-const emailPreview = document.getElementById("sf-email-preview");
-const resetBtn = document.getElementById("sf-reset");
+// =========================================================
+// SyncFlow Widget Control: Killswitch + Stats Tracker
+// =========================================================
 
-// 1. Open / Close widget
-launcher.addEventListener("click", () => widget.classList.toggle("open"));
-closeBtn.addEventListener("click", () => widget.classList.remove("open"));
+const SYNCFLOW_CONFIG = {
+  statusUrl: "./config/status.json",          // Relative path on GitHub Pages
+  clientId: "demo-hvac",                      // Change per client
+  storageKey: "syncflow_widget_stats_v1",     // Must match admin.html
+  webhookUrl: "",                             // Optional: paste Cloudflare/Apps Script URL later
+  timeoutMs: 1500,                            // Fail-open timeout for killswitch
+  fallbackEnabled: true                       // true = fail-open (never lose paid HVAC leads)
+};
 
-// 2. Urgency selector
-urgencyBtns.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    urgencyBtns.forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    urgencyInput.value = btn.dataset.val;
-  });
-});
+// 1. Read saved stats for a client
+function loadWidgetStats(clientId = SYNCFLOW_CONFIG.clientId) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SYNCFLOW_CONFIG.storageKey) || "{}");
+    return raw[clientId] || { views: 0, starts: 0, submits: 0, lastEventAt: null };
+  } catch {
+    return { views: 0, starts: 0, submits: 0, lastEventAt: null };
+  }
+}
 
-// 3. Submit handler (Sends REAL email alert via Web3Forms)
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
+// 2. Increment a stat ("views" | "starts" | "submits")
+function recordWidgetStat(metric, clientId = SYNCFLOW_CONFIG.clientId) {
+  const valid = ["views", "starts", "submits"];
+  if (!valid.includes(metric)) return null;
 
-  const name = document.getElementById("sf-name").value.trim();
-  const phone = document.getElementById("sf-phone").value.trim();
-  const service = document.getElementById("sf-service").value.trim();
-  const urgency = urgencyInput.value;
-  const pageUrl = window.location.pathname || "/";
-  const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-
-  submitBtn.disabled = true;
-  submitBtn.textContent = "Sending to Dispatcher...";
-
-  const payload = {
-    access_key: "f3f08fd3-38cd-4c4e-9e75-55bea5228b5e",
-    subject: `🚨 New Lead: ${service.slice(0, 28)} — ${name}`,
-    from_name: "SyncFlow Dispatch Alert",
-    Urgency: urgency,
-    Name: name,
-    Phone: phone,
-    Service: service,
-    Page: pageUrl,
-    Time: time
+  let current = loadWidgetStats(clientId);
+  current = {
+    ...current,
+    [metric]: (current[metric] || 0) + 1,
+    lastEventAt: new Date().toISOString()
   };
 
   try {
-    const response = await fetch("https://api.web3forms.com/submit", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json"
-      },
-      body: JSON.stringify(payload)
-    });
-
-    const result = await response.json();
-
-    if (result.success) {
-      emailPreview.textContent =
-        `✅ REAL EMAIL SENT!\n` +
-        `Subject: 🚨 New Lead: ${service.slice(0, 28)} — ${name}\n\n` +
-        `Urgency: ${urgency}\n` +
-        `Name: ${name}\n` +
-        `Phone: ${phone}\n` +
-        `Time: ${time}`;
-      form.style.display = "none";
-      successBox.style.display = "flex";
-    } else {
-      alert("Error sending lead. Double-check your Access Key in script.js.");
-      submitBtn.disabled = false;
-      submitBtn.textContent = "Notify Dispatcher Now";
-    }
-  } catch (err) {
-    alert("Network error—make sure you're connected to Wi-Fi and try again.");
-    submitBtn.disabled = false;
-    submitBtn.textContent = "Notify Dispatcher Now";
+    const all = JSON.parse(localStorage.getItem(SYNCFLOW_CONFIG.storageKey) || "{}");
+    all[clientId] = current;
+    localStorage.setItem(SYNCFLOW_CONFIG.storageKey, JSON.stringify(all));
+  } catch {
+    // Ignore storage quota or private-browsing errors
   }
-});
 
-// 4. Reset back to form for another demo run
-resetBtn.addEventListener("click", () => {
-  form.reset();
-  urgencyBtns.forEach((b, i) => b.classList.toggle("active", i === 0));
-  urgencyInput.value = "Today / Urgent";
-  submitBtn.disabled = false;
-  submitBtn.textContent = "Notify Dispatcher Now";
-  successBox.style.display = "none";
-  form.style.display = "block";
-});
+  // Optional webhook on form submit
+  if (SYNCFLOW_CONFIG.webhookUrl && metric === "submits" && navigator.sendBeacon) {
+    const payload = JSON.stringify({ clientId, event: metric, stats: current });
+    navigator.sendBeacon(SYNCFLOW_CONFIG.webhookUrl, payload);
+  }
+
+  return current;
+}
+
+// 3. Check GitHub Pages killswitch (with fail-open timeout)
+async function checkKillswitch(
+  statusUrl = SYNCFLOW_CONFIG.statusUrl,
+  clientId = SYNCFLOW_CONFIG.clientId
+) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SYNCFLOW_CONFIG.timeoutMs);
+
+  try {
+    const res = await fetch(`${statusUrl}?t=${Date.now()}`, {
+      cache: "no-store",
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      return { enabled: SYNCFLOW_CONFIG.fallbackEnabled, message: "" };
+    }
+    const data = await res.json();
+    const clientCfg = data.clients?.[clientId] ?? data.global ?? {};
+    return {
+      enabled: clientCfg.enabled !== false,
+      message: clientCfg.message || ""
+    };
+  } catch {
+    return { enabled: SYNCFLOW_CONFIG.fallbackEnabled, message: "" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// 4. Initialize everything on page load
+async function initSyncFlowControl() {
+  const status = await checkKillswitch();
+
+  // Always record a view when the widget script loads
+  recordWidgetStat("views");
+
+  // Expose helpers globally so inline HTML handlers or console can call them
+  window.SyncFlowControl = {
+    status,
+    recordView: () => recordWidgetStat("views"),
+    recordStart: () => recordWidgetStat("starts"),
+    recordSubmit: () => recordWidgetStat("submits"),
+    getStats: () => loadWidgetStats()
+  };
+
+  // Optional: auto-pause UI if killswitch is OFF
+  if (!status.enabled) {
+    console.warn("[SyncFlow] Widget paused via killswitch:", status.message);
+    const widget = document.querySelector("#syncflow-widget, .syncflow-widget, [data-syncflow-widget]");
+    if (widget) {
+      widget.innerHTML = `
+        <div style="padding:16px;font-family:system-ui,sans-serif;text-align:center;">
+          <strong>24/7 Dispatch Help</strong>
+          <p style="margin:8px 0 0;font-size:14px;color:#475569;">
+            ${status.message || "Online intake is temporarily paused. Please call our office directly."}
+          </p>
+        </div>`;
+    }
+  }
+
+  return status;
+}
+
+// Run automatically when the DOM is ready
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initSyncFlowControl);
+} else {
+  initSyncFlowControl();
+}
