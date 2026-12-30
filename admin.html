@@ -9,25 +9,47 @@
       font-family: system-ui, -apple-system, sans-serif;
       background: #0f172a;
       color: #f8fafc;
-      max-width: 680px;
-      margin: 40px auto;
+      max-width: 760px;
+      margin: 36px auto;
       padding: 0 16px;
     }
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    h1 { font-size: 1.4rem; margin: 0; }
     .card {
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 12px;
-      padding: 20px;
+      padding: 18px;
       margin-bottom: 16px;
     }
-    h1 { font-size: 1.4rem; margin-bottom: 16px; }
-    h2 { font-size: 1.05rem; margin: 0 0 10px; color: #94a3b8; }
+    h2 { font-size: 1rem; margin: 0 0 10px; color: #94a3b8; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .kpi {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .kpi .num { font-size: 1.5rem; font-weight: 700; }
+    .kpi .lbl { font-size: 0.8rem; color: #94a3b8; }
     .badge {
       display: inline-block;
       padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 600;
+      font-size: 0.82rem;
+      font-weight: 700;
     }
     .on { background: #065f46; color: #6ee7b7; }
     .off { background: #7f1d1d; color: #fca5a5; }
@@ -36,71 +58,123 @@
       padding: 12px;
       border-radius: 8px;
       overflow-x: auto;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
+      margin: 10px 0 12px;
+    }
+    select, button {
+      border-radius: 8px;
+      font-weight: 600;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+    select {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
     }
     button {
       background: #3b82f6;
-      color: white;
+      color: #fff;
       border: none;
-      padding: 8px 14px;
-      border-radius: 8px;
       cursor: pointer;
-      font-weight: 600;
       margin-right: 8px;
     }
     button.danger { background: #ef4444; }
   </style>
 </head>
 <body>
-  <h1>SyncFlow Admin Dashboard</h1>
-
-  <div class="card">
-    <h2>Killswitch Status (from config/status.json)</h2>
-    <div id="ks-status">Loading...</div>
-    <pre id="ks-json"></pre>
-    <button onclick="loadKillswitch()">Refresh Killswitch</button>
+  <div class="top">
+    <h1>SyncFlow Admin Dashboard</h1>
+    <label>
+      Client:
+      <select id="client-select">
+        <option value="demo-hvac">demo-hvac</option>
+        <option value="panther-hvac">panther-hvac</option>
+        <option value="gonzalez-ac">gonzalez-ac</option>
+      </select>
+    </label>
   </div>
 
   <div class="card">
-    <h2>Widget Stats (this browser's localStorage)</h2>
-    <pre id="stats-json">Loading...</pre>
-    <button onclick="loadStats()">Refresh Stats</button>
-    <button class="danger" onclick="resetStats()">Reset Stats</button>
+    <h2>Killswitch Status (config/status.json)</h2>
+    <div id="ks-badge">Loading...</div>
+    <pre id="ks-json"></pre>
+    <button type="button" id="refresh-ks">Refresh Killswitch</button>
+  </div>
+
+  <div class="card">
+    <h2>Local Stats (this browser's localStorage)</h2>
+    <div class="grid">
+      <div class="kpi"><div class="num" id="stat-views">0</div><div class="lbl">Views</div></div>
+      <div class="kpi"><div class="num" id="stat-starts">0</div><div class="lbl">Starts</div></div>
+      <div class="kpi"><div class="num" id="stat-submits">0</div><div class="lbl">Submits</div></div>
+    </div>
+    <pre id="stats-json"></pre>
+    <button type="button" id="refresh-stats">Refresh Stats</button>
+    <button type="button" class="danger" id="reset-stats">Reset Client Stats</button>
   </div>
 
   <script>
     const STATUS_URL = "./config/status.json";
-    const STATS_KEY = "syncflow_widget_stats_v1";
+    const STORAGE_KEY = "syncflow_widget_stats_v1";
+    const selectEl = document.getElementById("client-select");
 
     async function loadKillswitch() {
-      const badgeEl = document.getElementById("ks-status");
+      const clientId = selectEl.value;
+      const badgeEl = document.getElementById("ks-badge");
       const jsonEl = document.getElementById("ks-json");
+
       try {
         const res = await fetch(`${STATUS_URL}?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        const isOn = data.global?.enabled !== false;
-        badgeEl.innerHTML = `<span class="badge ${isOn ? "on" : "off"}">${isOn ? "GLOBAL: ON" : "GLOBAL: PAUSED"}</span>`;
+
+        const globalOn = data.global?.enabled !== false;
+        const clientCfg = data.clients?.[clientId];
+        const clientOn = clientCfg ? clientCfg.enabled !== false : globalOn;
+        const effectiveOn = globalOn && clientOn;
+
+        badgeEl.innerHTML = `<span class="badge ${effectiveOn ? "on" : "off"}">${clientId}: ${effectiveOn ? "ENABLED" : "PAUSED"}</span>`;
         jsonEl.textContent = JSON.stringify(data, null, 2);
       } catch (err) {
-        badgeEl.innerHTML = `<span class="badge off">Could not load status.json</span>`;
+        badgeEl.innerHTML = `<span class="badge off">Error loading status.json</span>`;
         jsonEl.textContent = err.message;
       }
     }
 
     function loadStats() {
-      const raw = localStorage.getItem(STATS_KEY);
-      document.getElementById("stats-json").textContent = raw
-        ? JSON.stringify(JSON.parse(raw), null, 2)
-        : "No stats recorded yet (null).";
+      const clientId = selectEl.value;
+      let all = {};
+      try {
+        all = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      } catch {}
+
+      const cur = all[clientId] || { views: 0, starts: 0, submits: 0, lastEventAt: null };
+      document.getElementById("stat-views").textContent = cur.views || 0;
+      document.getElementById("stat-starts").textContent = cur.starts || 0;
+      document.getElementById("stat-submits").textContent = cur.submits || 0;
+      document.getElementById("stats-json").textContent = JSON.stringify(all, null, 2);
     }
 
-    function resetStats() {
-      if (confirm("Clear local stats?")) {
-        localStorage.removeItem(STATS_KEY);
-        loadStats();
-      }
+    function resetClientStats() {
+      const clientId = selectEl.value;
+      if (!confirm(`Reset stats for ${clientId}?`)) return;
+      let all = {};
+      try {
+        all = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      } catch {}
+      delete all[clientId];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+      loadStats();
     }
+
+    selectEl.addEventListener("change", () => {
+      loadKillswitch();
+      loadStats();
+    });
+    document.getElementById("refresh-ks").addEventListener("click", loadKillswitch);
+    document.getElementById("refresh-stats").addEventListener("click", loadStats);
+    document.getElementById("reset-stats").addEventListener("click", resetClientStats);
 
     loadKillswitch();
     loadStats();
