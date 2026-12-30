@@ -1,0 +1,271 @@
+/* Basic demo page styling */
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: #f4f6f9;
+  background-image: linear-gradient(rgba(15, 23, 42, 0.14), rgba(15, 23, 42, 0.14)), url("bg.png");
+  background-size: cover;
+  background-position: top center;
+  background-repeat: no-repeat;
+  min-height: 100vh;
+  color: #0f172a;
+}
+
+/* Floating Launcher Button */
+#sf-launcher {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: #1d4ed8;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 14px 22px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(29, 78, 216, 0.25);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  z-index: 9999;
+  transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+#sf-launcher::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25);
+}
+#sf-launcher:hover {
+  background: #1e40af;
+  transform: translateY(-2px);
+}
+
+/* Chat Window with smooth slide/fade */
+#sf-widget {
+  position: fixed;
+  bottom: 88px;
+  right: 24px;
+  width: 348px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 116px);
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 22px 54px rgba(15, 23, 42, 0.26);
+  border: 1px solid #dbeafe;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  z-index: 9999;
+
+  opacity: 0;
+  transform: translateY(16px) scale(0.97);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#sf-widget.open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+/* Header */
+.sf-header {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  color: #ffffff;
+  padding: 15px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.sf-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.sf-header p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #bfdbfe;
+}
+#sf-close {
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  color: #ffffff;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+#sf-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Body */
+.sf-body {
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sf-msg {
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  color: #1e3a8a;
+  padding: 10px 12px;
+  border-radius: 12px 12px 12px 2px;
+  font-size: 13.5px;
+  line-height: 1.42;
+}
+.sf-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 4px;
+}
+.sf-input, .sf-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 9px 11px;
+  font-size: 13.5px;
+  font-family: inherit;
+  color: #0f172a;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.sf-input:focus, .sf-textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+/* Urgency Buttons */
+.sf-urgency-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.sf-urgency-btn {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  padding: 8px 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.sf-urgency-btn:hover {
+  border-color: #93c5fd;
+}
+.sf-urgency-btn.active {
+  background: #dbeafe;
+  border-color: #2563eb;
+  color: #1e3a8a;
+  font-weight: 600;
+}
+
+/* Submit Button */
+.sf-submit {
+  width: 100%;
+  background: #1d4ed8;
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  padding: 11px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 4px;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.sf-submit:hover:not(:disabled) {
+  background: #1e40af;
+}
+.sf-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Success State (Option C) */
+#sf-success {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+  padding: 6px 0;
+}
+.sf-book-btn {
+  display: inline-block;
+  background: #1d4ed8;
+  color: #ffffff;
+  text-decoration: none;
+  padding: 11px 14px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.sf-book-btn:hover {
+  background: #1e40af;
+}
+.sf-preview-box {
+  background: #f8fafc;
+  border: 1px dashed #94a3b8;
+  border-radius: 9px;
+  padding: 10px;
+  text-align: left;
+  font-size: 12px;
+  color: #334155;
+  white-space: pre-wrap;
+}
+.sf-closer {
+  font-size: 11.5px;
+  color: #475569;
+  font-weight: 500;
+}
+.sf-reset-btn {
+  background: none;
+  border: none;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+/* Matches the screenshot's navy/royal-blue accent feel */
+#sf-launcher {
+  background: #322ba7;
+  box-shadow: 0 12px 28px rgba(50, 43, 167, 0.34);
+}
+#sf-launcher:hover {
+  background: #251f85;
+}
+
+.sf-header {
+  background: linear-gradient(135deg, #0f2557 0%, #322ba7 100%);
+}
+
+.sf-submit,
+.sf-book-btn {
+  background: #322ba7;
+}
+.sf-submit:hover:not(:disabled),
+.sf-book-btn:hover {
+  background: #251f85;
+}
+
+.sf-input,
+.sf-textarea {
+  background: #f8fafc;
+}
